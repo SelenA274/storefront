@@ -2,25 +2,21 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { clearCart } from "@/features/cart/cartSlice"
-import { cartService } from "@/features/cart/cartService"
-import { toast } from "react-toastify"
-import api from "@/lib/axios"
+import { useAppSelector } from "@/store/hooks"
+import { getCartTotal, getLineTotal, getVariantName } from "@/features/cart/cartUtils"
 import Link from "next/link"
 
 export default function CheckoutPage() {
   const router = useRouter()
-  const dispatch = useAppDispatch()
   const { items } = useAppSelector((state) => state.cart)
   const { isAuthenticated } = useAppSelector((state) => state.auth)
-  const [loading, setLoading] = useState(false)
 
   const [address, setAddress] = useState({
     fullName: "", phone: "", street: "", city: "", country: "", zip: "",
   })
 
-  const total = items.reduce((sum: any, item: any) => sum + (item.product?.price || 0) * item.quantity, 0)
+  const validItems = items.filter((item) => item.product)
+  const total = getCartTotal(validItems)
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setAddress({ ...address, [e.target.name]: e.target.value })
@@ -79,27 +75,29 @@ export default function CheckoutPage() {
           ))}
           <button
             type="submit"
-            disabled={loading}
             className="bg-gray-900 text-white py-4 rounded-full hover:bg-[#c97a8f] transition text-sm uppercase tracking-widest mt-4 disabled:opacity-50"
           >
-            {loading ? "Redirecting..." : "Continue to Payment"}
+            Continue to Payment
           </button>
         </form>
         <div>
           <h2 className="font-serif text-2xl mb-6">Order Summary</h2>
           <div className="flex flex-col gap-4">
-            {items.filter((item: any) => item.product).map((item: any) => (
-              <div key={item._id} className="flex justify-between py-3 border-b border-gray-100">
+            {validItems.map((item) => (
+              <div key={item._id} className="flex justify-between gap-4 py-3 border-b border-gray-100">
                 <div>
                   <p className="font-medium">{item.product.name}</p>
+                  {getVariantName(item.variant) && (
+                    <p className="text-xs text-gray-400">{getVariantName(item.variant)}</p>
+                  )}
                   <p className="text-sm text-gray-400">Qty: {item.quantity}</p>
                 </div>
-                <p className="font-semibold">${item.product.price * item.quantity}</p>
+                <p className="font-semibold">${getLineTotal(item).toFixed(2)}</p>
               </div>
             ))}
             <div className="flex justify-between pt-4">
               <p className="font-serif text-xl">Total</p>
-              <p className="font-serif text-xl">${total}</p>
+              <p className="font-serif text-xl">${total.toFixed(2)}</p>
             </div>
           </div>
         </div>

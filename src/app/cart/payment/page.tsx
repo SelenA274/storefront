@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
 import type { RootState } from "../../../store/store"
 import { clearCart } from "@/features/cart/cartSlice";
+import { getCartTotal, getLineTotal, getVariantName } from "@/features/cart/cartUtils";
 import api from "@/lib/axios";
 import { cartService } from "../../../features/cart/cartService"
 import { toast } from "react-toastify";
@@ -27,6 +28,7 @@ export default function PaymentPage() {
     const router = useRouter();
     const dispatch = useDispatch();
     const items = useSelector((state: RootState) => state.cart.items);
+    const validItems = items.filter((item) => item.product);
 
     const [form, setForm] = useState<PaymentForm>({
         cardHolder: "",
@@ -102,12 +104,11 @@ export default function PaymentPage() {
 
         try {
             await api.post("/order", {
-                items: items
-                    .filter((i: any) => i.product)
-                    .map((i: any) => ({
-                        product: i.product._id,
-                        quantity: i.quantity,
-                    })),
+                items: validItems.map((item) => ({
+                    product: item.product._id,
+                    quantity: item.quantity,
+                    variantId: item.variant?._id,
+                })),
                 shippingAddress: shipping,
                 paymentMethod: "simulated",
                 paymentResult: "success",
@@ -227,29 +228,25 @@ export default function PaymentPage() {
                         Order Summary
                     </h2>
                     <div className="flex flex-col gap-4">
-                        {items.map((item: any) => (
+                        {validItems.map((item) => (
                             <div
-                                key={item.product?._id}
-                                className="flex justify-between text-sm text-gray-700"
+                                key={item._id}
+                                className="flex justify-between gap-4 text-sm text-gray-700"
                             >
                                 <div>
-                                    <p className="font-medium">{item.product?.name}</p>
+                                    <p className="font-medium">{item.product.name}</p>
+                                    {getVariantName(item.variant) && (
+                                        <p className="text-xs text-gray-400">{getVariantName(item.variant)}</p>
+                                    )}
                                     <p className="text-gray-400">Qty: {item.quantity}</p>
                                 </div>
-                                <p>${(item.product?.price * item.quantity).toFixed(2)}</p>
+                                <p>${getLineTotal(item).toFixed(2)}</p>
                             </div>
                         ))}
                         <div className="border-t pt-4 flex justify-between text-sm font-medium">
                             <span>Total</span>
                             <span className="text-[#c9a96e]">
-                                $
-                                {items
-                                    .reduce(
-                                        (sum: number, i: any) =>
-                                            sum + i.product?.price * i.quantity,
-                                        0
-                                    )
-                                    .toFixed(2)}
+                                ${getCartTotal(validItems).toFixed(2)}
                             </span>
                         </div>
                     </div>

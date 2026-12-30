@@ -1,9 +1,9 @@
 import api from "@/lib/axios"
+import type { ProductQuery } from "./filters"
 
 export const productService = {
-  getAll: (page = 1) => api.get(`/product?page=${page}`),
+  getAll: (query: ProductQuery = {}) => api.get("/product", { params: query }),
   getById: (id: string) => api.get(`/product/${id}`),
-  getByCategory: (slug: string, page = 1) => api.get(`/product/category/${slug}?page=${page}`),
   addRating: async (productId: string, rating: number, comment: string) => {
     return api.post(`/product/${productId}/rating`, { rating, comment })
   },

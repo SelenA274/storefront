@@ -4,6 +4,7 @@ import { useEffect } from "react"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { setCart } from "@/features/cart/cartSlice"
 import { cartService } from "@/features/cart/cartService"
+import { getCartTotal, getLineTotal } from "@/features/cart/cartUtils"
 import { toast } from "react-toastify"
 import Link from "next/link"
 import { Trash2 } from "lucide-react"
@@ -27,9 +28,9 @@ export default function CartPage() {
     fetch()
   }, [isAuthenticated, dispatch])
 
-  const handleRemove = async (productId: string) => {
+  const handleRemove = async (productId: string, variantId?: string) => {
     try {
-      await cartService.removeItem(productId)
+      await cartService.removeItem(productId, variantId)
       const res = await cartService.getCart()
       dispatch(setCart(res.data.data?.items || res.data.cart?.items || []))
       toast.success("Item removed")
@@ -39,8 +40,7 @@ export default function CartPage() {
   }
 
   const validItems = items.filter((item: any) => item.product)
-  const total = validItems.reduce((sum: number, item: any) => 
-    sum + (item.variant?.price ?? item.product.price) * item.quantity, 0)
+  const total = getCartTotal(validItems)
   
   if (!isAuthenticated) return (
     <main className="flex min-h-screen items-center justify-center">
@@ -95,9 +95,9 @@ export default function CartPage() {
                   </div>
                   <div className="flex items-center gap-6">
                     <p className="font-semibold text-lg">
-                      ${((item.variant?.price ?? item.product.price) * item.quantity).toFixed(0)}
+                      ${getLineTotal(item).toFixed(2)}
                     </p>
-                    <button onClick={() => handleRemove(item.product._id)} className="text-gray-300 hover:text-red-400 transition">
+                    <button onClick={() => handleRemove(item.product._id, item.variant?._id)} className="text-gray-300 hover:text-red-400 transition">
                       <Trash2 size={18} />
                     </button>
                   </div>
@@ -107,7 +107,7 @@ export default function CartPage() {
             <div className="flex justify-between items-center pt-8">
               <div>
                 <p className="text-sm text-gray-400 uppercase tracking-widest">Total</p>
-                <p className="font-serif text-3xl">${total}</p>
+                <p className="font-serif text-3xl">${total.toFixed(2)}</p>
               </div>
               <Link
                 href="/cart/checkout"

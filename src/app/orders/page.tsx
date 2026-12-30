@@ -2,25 +2,72 @@
 
 import { useEffect, useState } from "react"
 import { useAppSelector } from "@/store/hooks"
+import { isAxiosError } from "axios"
 import api from "@/lib/axios"
 import { toast } from "react-toastify"
 import Link from "next/link"
+import { getVariantName } from "@/features/cart/cartUtils"
+
+interface OrderItem {
+  name: string
+  price: number
+  quantity: number
+  image?: string
+  colorName?: string
+  sizeLabel?: string
+}
+
+interface Order {
+  _id: string
+  createdAt: string
+  orderStatus: string
+  totalPrice: number
+  trackingNumber?: string
+  items: OrderItem[]
+}
+
+// The backend allows cancelling until the order ships.
+const CANCELLABLE_STATUSES = ["pending", "processing"]
+
+async function fetchOrders(): Promise<Order[]> {
+  const res = await api.get("/order/my-orders")
+  return Array.isArray(res.data.data) ? res.data.data : []
+}
 
 export default function OrdersPage() {
   const { isAuthenticated } = useAppSelector((state) => state.auth)
-  const [orders, setOrders] = useState<any[]>([])
+  const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
+  const [confirmingId, setConfirmingId] = useState<string | null>(null)
+  const [cancelling, setCancelling] = useState(false)
 
   useEffect(() => {
     if (!isAuthenticated) return
-    api.get("/order/my-orders")
-      .then((res) => {
-        const d = res.data.data
-        setOrders(Array.isArray(d) && d.length > 0 ? d : [])
-      })
+    fetchOrders()
+      .then(setOrders)
       .catch(() => toast.error("Failed to load orders"))
       .finally(() => setLoading(false))
   }, [isAuthenticated])
+
+  const handleCancel = async (orderId: string) => {
+    setCancelling(true)
+    try {
+      await api.put(`/order/${orderId}/cancel`)
+      setOrders((prev) =>
+        prev.map((o) => (o._id === orderId ? { ...o, orderStatus: "cancelled" } : o))
+      )
+      toast.success("Order cancelled")
+    } catch (err) {
+      toast.error(
+        (isAxiosError(err) && err.response?.data?.message) || "Failed to cancel order"
+      )
+      // The order may have moved on since the page loaded, so show its real status.
+      fetchOrders().then(setOrders).catch(() => {})
+    } finally {
+      setCancelling(false)
+      setConfirmingId(null)
+    }
+  }
 
   if (!isAuthenticated) return (
     <main className="flex min-h-screen items-center justify-center">
@@ -42,6 +89,7 @@ export default function OrdersPage() {
   const statusColor: Record<string, string> = {
     pending:   "bg-amber-100 text-amber-700",
     confirmed: "bg-blue-100 text-blue-700",
+    processing: "bg-blue-100 text-blue-700",
     shipped:   "bg-purple-100 text-purple-700",
     delivered: "bg-green-100 text-green-700",
     cancelled: "bg-red-100 text-red-500",
@@ -64,7 +112,7 @@ export default function OrdersPage() {
           </div>
         ) : (
           <div className="flex flex-col gap-8">
-            {orders.map((order: any, i: number) => (
+            {orders.map((order, i) => (
               <div key={order._id} className="bg-[#faf7f4] rounded-2xl p-6">
 
                 <div className="flex items-center justify-between mb-4">
@@ -85,10 +133,10 @@ export default function OrdersPage() {
 
 
                 <div className="flex flex-col gap-3 mb-4">
-                  {order.items.map((item: any, j: number) => (
-                    <div key={j} className="flex justify-between items-center py-3 border-b border-gray-100 last:border-0">
+                  {order.items.map((item, j) => (
+                    <div key={j} className="flex justify-between items-center gap-4 py-3 border-b border-gray-100 last:border-0">
                       <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-white rounded-xl overflow-hidden flex items-center justify-center">
+                        <div className="w-12 h-12 shrink-0 bg-white rounded-xl overflow-hidden flex items-center justify-center">
                           {item.image ? (
                             <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
                           ) : (
@@ -97,10 +145,13 @@ export default function OrdersPage() {
                         </div>
                         <div>
                           <p className="font-medium text-sm">{item.name}</p>
+                          {getVariantName(item) && (
+                            <p className="text-xs text-gray-400">{getVariantName(item)}</p>
+                          )}
                           <p className="text-xs text-gray-400">Qty: {item.quantity}</p>
                         </div>
                       </div>
-                      <p className="font-semibold text-sm">${item.price * item.quantity}</p>
+                      <p className="font-semibold text-sm">${(item.price * item.quantity).toFixed(2)}</p>
                     </div>
                   ))}
                 </div>
@@ -108,8 +159,47 @@ export default function OrdersPage() {
 
                 <div className="flex justify-between pt-3 border-t border-gray-200">
                   <p className="font-serif text-lg">Total</p>
-                  <p className="font-serif text-lg">${order.totalPrice}</p>
+                  <p className="font-serif text-lg">${order.totalPrice.toFixed(2)}</p>
                 </div>
+
+                {order.trackingNumber && (
+                  <p className="text-sm text-gray-500 mt-3">
+                    Tracking number:{" "}
+                    <span className="font-medium text-gray-900 break-all">{order.trackingNumber}</span>
+                  </p>
+                )}
+
+                {CANCELLABLE_STATUSES.includes(order.orderStatus) && (
+                  <div className="flex flex-wrap items-center justify-end gap-3 mt-4">
+                    {confirmingId === order._id ? (
+                      <>
+                        <p className="text-sm text-gray-600">Cancel this order?</p>
+                        <button
+                          onClick={() => setConfirmingId(null)}
+                          disabled={cancelling}
+                          className="px-5 py-2 rounded-full border border-gray-200 text-sm text-gray-600 hover:border-gray-400 transition disabled:opacity-50"
+                        >
+                          Keep Order
+                        </button>
+                        <button
+                          onClick={() => handleCancel(order._id)}
+                          disabled={cancelling}
+                          className="px-5 py-2 rounded-full bg-gray-900 text-white text-sm hover:bg-[#c97a8f] transition disabled:opacity-50"
+                        >
+                          {cancelling ? "Cancelling..." : "Yes, Cancel"}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmingId(order._id)}
+                        disabled={cancelling}
+                        className="px-5 py-2 rounded-full border border-gray-200 text-sm text-gray-600 hover:border-gray-400 transition disabled:opacity-50"
+                      >
+                        Cancel Order
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>

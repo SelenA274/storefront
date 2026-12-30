@@ -1,7 +1,7 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit"
 import type { CartProduct } from "@/features/products/types"
 
-interface CartItem {
+export interface CartItem {
   _id: string
   product: CartProduct
   quantity: number
@@ -9,7 +9,8 @@ interface CartItem {
     _id: string
     sizeLabel?: string
     colorName?: string
-  }
+    price?: number
+  } | null
 }
 
 interface CartState {

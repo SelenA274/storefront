@@ -89,12 +89,12 @@ function ReviewsSection({
   }
 
   const getUserName = (user: IRating["user"]) => {
-    if (typeof user === "string") return "Anonymous"
+    if (!user || typeof user === "string") return "Anonymous"
     return user.name ?? "Anonymous"
   }
 
   const getUserAvatar = (user: IRating["user"]) => {
-    if (typeof user === "object" && user.avatar) return user.avatar
+    if (user && typeof user === "object" && user.avatar) return user.avatar
     return null
   }
 
@@ -183,17 +183,17 @@ export default function ProductPage() {
   useProductSocket(
     id as string,
     (newStock) => {
-        if (selectedProduct) {
-            dispatch(setSelectedProduct({ ...selectedProduct, totalStock: newStock }))
-        }
+      if (selectedProduct) {
+        dispatch(setSelectedProduct({ ...selectedProduct, totalStock: newStock }))
+      }
     },
     () => {
-        if (selectedProduct) {
-            dispatch(setSelectedProduct({ ...selectedProduct, totalStock: 0 }))
-        }
+      if (selectedProduct) {
+        dispatch(setSelectedProduct({ ...selectedProduct, totalStock: 0 }))
+      }
     }
-)
-  
+  )
+
   const fetchProduct = async () => {
     dispatch(setLoading(true))
     try {

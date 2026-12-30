@@ -1,7 +1,9 @@
 import { Suspense } from "react"
 import Link from "next/link"
+import ProductFilters from "@/features/products/components/ProductFilters"
 import ProductList from "@/features/products/components/ProductList"
-import { formatSlug, DEPARTMENTS } from "@/features/products/types"
+import { productsUrl } from "@/features/products/filters"
+import { formatSlug } from "@/features/products/types"
 
 const SUBCATEGORIES: Record<string, string[]> = {
   makeup: ["lips", "face", "eyes", "brows", "tools"],
@@ -12,19 +14,25 @@ const SUBCATEGORIES: Record<string, string[]> = {
 }
 
 interface Props {
-  searchParams: Promise<{ department?: string; subcategory?: string; category?: string }>
+  searchParams: Promise<Record<string, string | undefined>>
 }
 
 export default async function ProductsPage({ searchParams }: Props) {
   const params = await searchParams
   const department = params.department
   const activeSubcategory = params.subcategory || null
-  const filterSlug = activeSubcategory || department
   const title = department
     ? `${formatSlug(department)} Collection`
     : "Our Collection"
 
   const subcategories = department ? SUBCATEGORIES[department] ?? [] : []
+
+  // Switching subcategory keeps the search, price and sort filters.
+  const currentParams = new URLSearchParams(
+    Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")
+  )
+  const subcategoryUrl = (subcategory?: string) =>
+    productsUrl(currentParams, { subcategory, page: undefined })
 
   return (
     <main>
@@ -36,9 +44,9 @@ export default async function ProductsPage({ searchParams }: Props) {
 
       {subcategories.length > 0 && (
         <div className="border-b border-gray-100 bg-[#faf7f4]">
-          <div className="max-w-7xl mx-auto px-18 flex items-center justify-center gap-15 h-12">
+          <div className="max-w-7xl mx-auto px-8 lg:px-18 flex items-center justify-start lg:justify-center gap-8 lg:gap-15 h-12 overflow-x-auto scrollbar-hide whitespace-nowrap">
             <Link
-              href={`/products?department=${department}`}
+              href={subcategoryUrl()}
               className={`text-[15px] tracking-[3px] uppercase transition-all duration-200 inline-block ${!activeSubcategory
                   ? "text-gray-900 font-medium scale-110"
                   : "text-gray-400 hover:text-gray-900 hover:scale-105"
@@ -49,7 +57,7 @@ export default async function ProductsPage({ searchParams }: Props) {
             {subcategories.map((sub) => (
               <Link
                 key={sub}
-                href={`/products?department=${department}&subcategory=${sub}`}
+                href={subcategoryUrl(sub)}
                 className={`text-[13px] tracking-[1.5px] uppercase transition-all duration-200 inline-block ${activeSubcategory === sub
                     ? "text-gray-900 font-medium scale-110"
                     : "text-gray-400 hover:text-gray-900 hover:scale-105"
@@ -64,6 +72,7 @@ export default async function ProductsPage({ searchParams }: Props) {
 
       <div className="max-w-7xl mx-auto px-8 py-16">
         <Suspense fallback={<p className="text-center py-20 text-gray-400">Loading...</p>}>
+          <ProductFilters />
           <ProductList />
         </Suspense>
       </div>

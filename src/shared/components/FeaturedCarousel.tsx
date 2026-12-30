@@ -10,7 +10,7 @@ export default function FeaturedCarousel() {
   const [products, setProducts] = useState<any[]>([])
 
   useEffect(() => {
-    productService.getAll(1).then((res) => {
+    productService.getAll().then((res) => {
       const data = res.data.data || res.data.products || res.data
       setProducts(Array.isArray(data) ? data.slice(0, 8) : [])
     })
